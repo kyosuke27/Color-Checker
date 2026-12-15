@@ -1,36 +1,61 @@
-//
-//  Color_CheckerTests.swift
-//  Color-CheckerTests
-//
-//  Created by kyosuke on 2026/01/29.
-//
-
+import Foundation
 import XCTest
 @testable import Color_Checker
 
+/// 端末のファイルを使わず、メモリー上に保存するテスト用の部品
+@MainActor
+private final class InMemoryFileManager: IOSFileManger {
+    private var files: [String: Data] = [:]
+
+    func getData<T: Codable>(fileName: String) throws -> T {
+        guard let data = files[fileName] else {
+            throw FileException.fileNotFound(URL(fileURLWithPath: fileName))
+        }
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    func saveData<T: Codable>(fileName: String, data: T) {
+        files[fileName] = try? JSONEncoder().encode(data)
+    }
+}
+
+@MainActor
 final class Color_CheckerTests: XCTestCase {
 
-    override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
+    private func color(id: String, tagId: String) -> ColorData {
+        ColorData(id: id, red: 10, green: 20, blue: 30, alpha: 1.0,
+                  hexColor: "0A141E", memo: "", tagId: tagId)
     }
 
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
+    private func makeRepository(with colors: [ColorData]) -> FavoriteColorRepositoryImpl {
+        let repository = FavoriteColorRepositoryImpl(iosFileManager: InMemoryFileManager())
+        repository.saveColor(colors)
+        return repository
     }
 
-    func testExample() throws {
-        // This is an example of a functional test case.
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // Any test you write for XCTest can be annotated as throws and async.
-        // Mark your test throws to produce an unexpected failure when your test encounters an uncaught error.
-        // Mark your test async to allow awaiting for asynchronous code to complete. Check the results with assertions afterwards.
+    func testStringToIntReturnsZeroForEmptyOrNonNumber() {
+        XCTAssertEqual("".stringToInt(), 0)
+        XCTAssertEqual("abc".stringToInt(), 0)
+        XCTAssertEqual("255".stringToInt(), 255)
     }
 
-    func testPerformanceExample() throws {
-        // This is an example of a performance test case.
-        self.measure {
-            // Put the code you want to measure the time of here.
-        }
+    func testGetColorReturnsEmptyWhenNothingIsSaved() {
+        let repository = FavoriteColorRepositoryImpl(iosFileManager: InMemoryFileManager())
+
+        XCTAssertTrue(repository.getColor().isEmpty)
     }
 
+    func testDeleteColorRemovesOnlyTheSelectedColor() {
+        let repository = makeRepository(with: [color(id: "a", tagId: ""), color(id: "b", tagId: "")])
+
+        repository.deleteColor("a")
+
+        XCTAssertEqual(repository.getColor().map(\.id), ["b"])
+    }
+
+    func testSearchByTagIdReturnsOnlyMatchingColors() {
+        let repository = makeRepository(with: [color(id: "a", tagId: "work"), color(id: "b", tagId: "hobby")])
+
+        XCTAssertEqual(repository.searchByTagId("hobby").map(\.id), ["b"])
+    }
 }

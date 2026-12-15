@@ -1,0 +1,7 @@
+// 設定ファイルの見本です。値は Google が公開しているテスト用の広告IDです。
+// 次の2つの名前でコピーして使います。コピー先は Git の対象外です。
+//   Color-Checker/Config-debug.xcconfig
+//   Color-Checker/Config-prod.xcconfig （公開する版では本番のIDに置き換えます）
+ADMOB_KEY = ca-app-pub-3940256099942544~1458002511
+BANNER_KEY = ca-app-pub-3940256099942544/2934735716
+INTER_KEY = ca-app-pub-3940256099942544/4411468910
