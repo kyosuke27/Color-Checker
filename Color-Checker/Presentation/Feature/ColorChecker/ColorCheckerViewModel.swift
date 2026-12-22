@@ -128,55 +128,6 @@ class ColorCheckerViewModel: ObservableObject {
             state.opacity = value
         }
         
-        private func RGBtoHex(r: Int, g: Int, b: Int) -> String {
-            // 2桁の16進数表記にする
-            // %: フォーマット指定
-            // 0: 0埋め
-            // 2: 2桁
-            // X: 16進数表記にする
-            return String(format: "%02X%02X%02X", r, g, b)
-        }
-        
-        // 少数第二位の値を返す
-        private func rounded2(value: Double) -> Float {
-            return Float((value * 100).rounded() / 100)
-        }
-        
-        // 文字列の数字を0~255の数値に変換
-        // 空文字の場合には255を返す
-        // Intに変換できないときには0を返す
-        private func clampTo255(colorNum: Int) -> Int {
-            // 空の場合初期化後なので、255を返す
-            if colorNum > 255 {
-                return 255
-            }
-            if colorNum < 0 {
-                return 0
-            }
-            return colorNum
-        }
-    
-        // RGBAを入力してColorを返す
-        private func RGBtoColor(red: Int, green: Int, blue: Int, opacity: Double) -> Color {
-            let calcR = clampTo255(colorNum: red)
-            let calcG = clampTo255(colorNum: green)
-            let calcB = clampTo255(colorNum: blue)
-            return Color.rgba(r: Double(calcR), g: Double(calcG), b: Double(calcB), a: Double(opacity))
-        }
-        
-        // 16進数を返す
-        private func RGBtoHex(red: Int, green: Int, blue: Int, opacity: Double) -> String {
-            let calcR = clampTo255(colorNum: red)
-            let calcG = clampTo255(colorNum: green)
-            let calcB = clampTo255(colorNum: blue)
-            // 2桁の16進数表記にする
-            // %: フォーマット指定
-            // 0: 0埋め
-            // 2: 2桁
-            // X: 16進数表記にする
-            return String(format: "%02X%02X%02X", calcR, calcG, calcB)
-            
-        }
         private func clearState() {
             state.red = 0
             state.green = 0
@@ -220,6 +171,7 @@ class ColorCheckerViewModel: ObservableObject {
         }
     }
     
+    /// 入力中の色を検証し、お気に入りに保存する
     private func saveColor() {
         // RGB範囲チェック
         if let valid = checkRGB(red: state.red, green: state.green, blue: state.blue) {
@@ -237,11 +189,11 @@ class ColorCheckerViewModel: ObservableObject {
         // Add New Favorite Data
         let saveColorData = ColorData(
             id: UUID().uuidString,
-            red: clampTo255(colorNum: state.red),
-            green: clampTo255(colorNum: state.green),
-            blue: clampTo255(colorNum: state.blue),
-            alpha: rounded2(value: state.opacity),
-            hexColor: RGBtoHex(r: state.red, g: state.green, b: state.blue),
+            red: ColorConverter.clamp(state.red),
+            green: ColorConverter.clamp(state.green),
+            blue: ColorConverter.clamp(state.blue),
+            alpha: ColorConverter.roundedAlpha(state.opacity),
+            hexColor: ColorConverter.hex(red: state.red, green: state.green, blue: state.blue),
             memo: state.memoText,
             tagId: state.isSelectedTagId
         )

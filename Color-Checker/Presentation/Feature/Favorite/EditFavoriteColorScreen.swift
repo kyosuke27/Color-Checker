@@ -50,44 +50,35 @@ struct EditFavoriteColorScreen: View {
         self._memoText = State(initialValue: selectedColor.memo)
     }
     
-    private func rounded2(value: Float) -> Float {
-        return (value * 100).rounded() / 100
-    }
-    
+    /// 入力欄のRGBと不透明度から表示用の色を作る
+    /// - Returns: 表示用の色
     private func RGBtoColor() -> Color {
-        let calcR = clampTo255(colorNum: red)
-        let calcG = clampTo255(colorNum: green)
-        let calcB = clampTo255(colorNum: blue)
+        let calcR = ColorConverter.clamp(text: red)
+        let calcG = ColorConverter.clamp(text: green)
+        let calcB = ColorConverter.clamp(text: blue)
         return Color.rgba(r: Double(calcR), g: Double(calcG), b: Double(calcB), a: Double(opacity))
     }
+    /// スライダーのRGBと不透明度から表示用の色を作る
+    /// - Parameters:
+    ///   - r: 赤の値
+    ///   - g: 緑の値
+    ///   - b: 青の値
+    /// - Returns: 表示用の色
     private func RGBtoColor(r: Double, g: Double, b: Double) -> Color {
         return Color.rgba(r: r, g: g, b: b, a: Double(opacity))
     }
     
+    /// 入力欄のRGBから16進数の色コードを作る
+    /// - Returns: 大文字6桁の16進数（例：0A141E）
     private func RGBtoHex() -> String {
-        let calcR = clampTo255(colorNum: red)
-        let calcG = clampTo255(colorNum: green)
-        let calcB = clampTo255(colorNum: blue)
-        // 2桁の16進数表記にする
-        // %: フォーマット指定
-        // 0: 0埋め
-        // 2: 2桁
-        // X: 16進数表記にする
-        return String(format: "%02X%02X%02X", calcR, calcG, calcB)
-        
+        ColorConverter.hex(
+            red: ColorConverter.clamp(text: red),
+            green: ColorConverter.clamp(text: green),
+            blue: ColorConverter.clamp(text: blue)
+        )
     }
     
-    // 0~255に変換
-    private func clampTo255(colorNum: String) -> Int {
-        let minLimtValue = 0
-        let maxValue = 255
-        // 空の場合初期化後なので、255を返す
-        if colorNum.isEmpty {
-            return 255
-        }
-        return min(max((Int(colorNum) ?? 0), minLimtValue), maxValue)
-    }
-    
+    /// 編集中の内容でお気に入りの色を更新して保存する
     private func updateColor() {
         // Get Favorite Colors Data
         
@@ -95,10 +86,10 @@ struct EditFavoriteColorScreen: View {
         // Add New Favorite Data
         let saveColorData: ColorData
         if checkerType == .Input {
-            saveColorData = ColorData(id: selectedColor.id, red: clampTo255(colorNum: red), green: clampTo255(colorNum: green), blue: clampTo255(colorNum: blue), alpha: rounded2(value: opacity), hexColor: RGBtoHex(), memo: memoText, tagId: tagSelectedIndex)
+            saveColorData = ColorData(id: selectedColor.id, red: ColorConverter.clamp(text: red), green: ColorConverter.clamp(text: green), blue: ColorConverter.clamp(text: blue), alpha: ColorConverter.roundedAlpha(opacity), hexColor: RGBtoHex(), memo: memoText, tagId: tagSelectedIndex)
             
         } else {
-            saveColorData = ColorData(id: selectedColor.id, red: Int(redSlider), green: Int(greenSlider), blue: Int(blueSlider), alpha: rounded2(value: opacity), hexColor: RGBtoHex(), memo: memoText, tagId: tagSelectedIndex)
+            saveColorData = ColorData(id: selectedColor.id, red: Int(redSlider), green: Int(greenSlider), blue: Int(blueSlider), alpha: ColorConverter.roundedAlpha(opacity), hexColor: RGBtoHex(), memo: memoText, tagId: tagSelectedIndex)
             
         }
         if let index = colorsData.firstIndex(where: { $0.id == selectedColor.id }) {
@@ -118,11 +109,17 @@ struct EditFavoriteColorScreen: View {
         }
     }
     
+    /// RGB入力値の範囲エラーを返す（0〜255に収めた後で判定するため、現状は常にnil）
+    /// - Parameters:
+    ///   - red: 赤の入力値
+    ///   - green: 緑の入力値
+    ///   - blue: 青の入力値
+    /// - Returns: エラーメッセージ。問題なければnil
     private func isValidRGB(red: String, green: String, blue: String) -> String? {
         let upperLimit = 255
-        let r = clampTo255(colorNum: red)
-        let g = clampTo255(colorNum: green)
-        let b = clampTo255(colorNum: blue)
+        let r = ColorConverter.clamp(text: red)
+        let g = ColorConverter.clamp(text: green)
+        let b = ColorConverter.clamp(text: blue)
         if r > upperLimit || g > upperLimit || b > upperLimit {
             return "入力値は255以下にしてください。"
         }
@@ -204,7 +201,7 @@ struct EditFavoriteColorScreen: View {
                             .foregroundStyle(appSettitngs.themeColor.stringValue.fontColor)
                         Slider(value: $opacity, in: 0...1)
                             .onChange(of: opacity) { newValue in
-                                opacity = rounded2(value: newValue)
+                                opacity = ColorConverter.roundedAlpha(newValue)
                                 color = RGBtoColor()
                             }
                     }
