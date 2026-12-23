@@ -1,7 +1,7 @@
 import SwiftUI
-import GoogleMobileAds
+import UIKit
 
-/// タブ・バナー広告・下部メニューを並べる、アプリ全体の画面
+/// タブの画面と下部メニューを並べる、アプリ全体の画面
 struct AppScreen: View {
     @State var activeTab: TabData = .home
     @EnvironmentObject var appSettings: AppSettings
@@ -26,17 +26,8 @@ struct AppScreen: View {
                     .tag(TabData.setting)
                     .toolbar(.hidden, for: .tabBar)
             }
-            VStack {
-                // 許可の回答前に広告を読み込まないよう、準備ができるまで高さだけ確保する
-                if adStartManager.isAdReady {
-                    // AdSizeBanner:320*50サイズ
-                    AdmobBannerView(AdSizeBanner)
-                        .frame(height: 50)
-                } else {
-                    Color.clear
-                        .frame(height: 50)
-                }
-            }
+            // 各画面の中に置くバナーへ、広告を読み込んでよいかを渡す
+            .environmentObject(adStartManager)
             CustomTabBar(
                 tint: Color.extendedColors.component.selectedTabColor,
                 activeColor: Color.extendedColors.component.defaultTabColor

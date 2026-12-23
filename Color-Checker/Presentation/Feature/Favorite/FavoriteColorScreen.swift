@@ -70,6 +70,10 @@ struct FavoriteColorScreen: View {
                         colorsData = repository.getColor()
                         tagData = tagReposiroty.readAll()
                     }
+                    // 一覧の操作を邪魔しないよう最後に置き、色がないときは広告だけの画面にしない
+                    if !colorsData.isEmpty {
+                        InlineBannerAdView()
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
@@ -88,4 +92,5 @@ struct FavoriteColorScreen: View {
     let appSetting = AppSettings(id: "1234", themeColor: SettingImageType.blueColor)
     FavoriteColorScreen()
         .environmentObject(appSetting)
+        .environmentObject(AdStartManager())
 }
