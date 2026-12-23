@@ -49,6 +49,13 @@ struct AppScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             startAdsAfterTrackingAnswer()
         }
+        // 全画面広告も、追跡許可の回答後に読み込む
+        .onChange(of: adStartManager.isAdReady) { isAdReady in
+            guard isAdReady else { return }
+            Task {
+                await interstitialViewModel.start()
+            }
+        }
     }
 
     /// 追跡許可の回答を待ってから広告を開始する
