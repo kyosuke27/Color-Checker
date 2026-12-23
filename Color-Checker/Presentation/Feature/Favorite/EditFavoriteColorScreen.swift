@@ -50,14 +50,37 @@ struct EditFavoriteColorScreen: View {
         self._memoText = State(initialValue: selectedColor.memo)
     }
     
-    /// 入力欄のRGBと不透明度から表示用の色を作る
+    /// 表示中の入力方法（入力欄またはスライダー）で指定しているRGB
+    private var currentRGB: RGBValue {
+        if checkerType == .Input {
+            return RGBValue(redText: red, greenText: green, blueText: blue)
+        }
+        return RGBValue(redSlider: redSlider, greenSlider: greenSlider, blueSlider: blueSlider)
+    }
+
+    /// 指定中のRGBと不透明度から表示用の色を作る
     /// - Returns: 表示用の色
     private func RGBtoColor() -> Color {
-        let calcR = ColorConverter.clamp(text: red)
-        let calcG = ColorConverter.clamp(text: green)
-        let calcB = ColorConverter.clamp(text: blue)
-        return Color.rgba(r: Double(calcR), g: Double(calcG), b: Double(calcB), a: Double(opacity))
+        let rgb = currentRGB
+        return Color.rgba(r: Double(rgb.red), g: Double(rgb.green), b: Double(rgb.blue), a: Double(opacity))
     }
+
+    /// 入力方法を切り替えたときに、直前の色を切り替え先へ引き継ぐ
+    /// - Parameter newType: 切り替え先の入力方法
+    private func syncInputs(to newType: ColorCheckerType) {
+        if newType == .Slider {
+            let rgb = RGBValue(redText: red, greenText: green, blueText: blue)
+            redSlider = Double(rgb.red)
+            greenSlider = Double(rgb.green)
+            blueSlider = Double(rgb.blue)
+        } else {
+            let rgb = RGBValue(redSlider: redSlider, greenSlider: greenSlider, blueSlider: blueSlider)
+            red = String(rgb.red)
+            green = String(rgb.green)
+            blue = String(rgb.blue)
+        }
+    }
+
     /// スライダーのRGBと不透明度から表示用の色を作る
     /// - Parameters:
     ///   - r: 赤の値
@@ -68,30 +91,24 @@ struct EditFavoriteColorScreen: View {
         return Color.rgba(r: r, g: g, b: b, a: Double(opacity))
     }
     
-    /// 入力欄のRGBから16進数の色コードを作る
-    /// - Returns: 大文字6桁の16進数（例：0A141E）
-    private func RGBtoHex() -> String {
-        ColorConverter.hex(
-            red: ColorConverter.clamp(text: red),
-            green: ColorConverter.clamp(text: green),
-            blue: ColorConverter.clamp(text: blue)
-        )
-    }
-    
     /// 編集中の内容でお気に入りの色を更新して保存する
     private func updateColor() {
         // Get Favorite Colors Data
         
         var colorsData: [ColorData] = reposiroty.getColor()
         // Add New Favorite Data
-        let saveColorData: ColorData
-        if checkerType == .Input {
-            saveColorData = ColorData(id: selectedColor.id, red: ColorConverter.clamp(text: red), green: ColorConverter.clamp(text: green), blue: ColorConverter.clamp(text: blue), alpha: ColorConverter.roundedAlpha(opacity), hexColor: RGBtoHex(), memo: memoText, tagId: tagSelectedIndex)
-            
-        } else {
-            saveColorData = ColorData(id: selectedColor.id, red: Int(redSlider), green: Int(greenSlider), blue: Int(blueSlider), alpha: ColorConverter.roundedAlpha(opacity), hexColor: RGBtoHex(), memo: memoText, tagId: tagSelectedIndex)
-            
-        }
+        // RGBと色コードがずれないよう、同じ値から両方を作る
+        let rgb = currentRGB
+        let saveColorData = ColorData(
+            id: selectedColor.id,
+            red: rgb.red,
+            green: rgb.green,
+            blue: rgb.blue,
+            alpha: ColorConverter.roundedAlpha(opacity),
+            hexColor: rgb.hexColor,
+            memo: memoText,
+            tagId: tagSelectedIndex
+        )
         if let index = colorsData.firstIndex(where: { $0.id == selectedColor.id }) {
             colorsData[index] = saveColorData
             reposiroty.saveColor(colorsData)
@@ -147,6 +164,10 @@ struct EditFavoriteColorScreen: View {
                             .tag(ColorCheckerType.Slider)
                     }
                     .pickerStyle(.segmented)
+                    .onChange(of: checkerType) { newType in
+                        syncInputs(to: newType)
+                        color = RGBtoColor()
+                    }
                     if checkerType == .Input {
                         RGBRow(
                             red: $red,
