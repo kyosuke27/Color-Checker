@@ -440,7 +440,7 @@
 				INFOPLIST_FILE = "Color-Checker/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Palette Box";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
-				INFOPLIST_KEY_NSUserTrackingUsageDescription = "最適な広告が表示されます。";
+				INFOPLIST_KEY_NSUserTrackingUsageDescription = "お客様に合わせた広告を表示するために使用します。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -479,7 +479,7 @@
 				INFOPLIST_FILE = "Color-Checker/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Palette Box";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
-				INFOPLIST_KEY_NSUserTrackingUsageDescription = "最適な広告が表示されます。";
+				INFOPLIST_KEY_NSUserTrackingUsageDescription = "お客様に合わせた広告を表示するために使用します。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
