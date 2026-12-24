@@ -1,9 +1,15 @@
 import SwiftUI
+import UIKit
 
+/// 保存した色の一覧画面
 struct FavoriteColorScreen: View {
     @State var colorsData: [ColorData] = []
     @State var tagData: [Tag] = []
     @State var isSelectedIndex: String = ""
+    /// 表示中のお知らせ
+    @State private var toastType: ToastType?
+    /// お知らせを一定時間後に消す処理
+    @State private var toastTask: Task<Void, Never>?
     @EnvironmentObject var appSettings: AppSettings
     let repository = FavoriteColorRepositoryImpl()
     let tagReposiroty = TagRepositoryImpl()
@@ -52,6 +58,7 @@ struct FavoriteColorScreen: View {
                             }label: {
                                 FavoriteColorCardView(
                                     colorData: color,
+                                    onCopyTap: { copyColorCode(of: color) },
                                     onDeleteTap: {
                                         repository.deleteColor(color.id)
                                         colorsData = repository.getColor()
@@ -77,6 +84,14 @@ struct FavoriteColorScreen: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
+            // 一覧の上に重ね、表示中もカードを操作できるようにする
+            .overlay(alignment: .top) {
+                if let toastType {
+                    ToastView(toastType: toastType)
+                        .padding()
+                        .allowsHitTesting(false)
+                }
+            }
             .background {
                 Image(appSettings.themeColor.stringValue.id)
                         .resizable()
@@ -85,6 +100,20 @@ struct FavoriteColorScreen: View {
                 }
         }
         .navigationViewStyle(.stack)
+    }
+
+    /// 色コードをコピーし、コピーしたことを知らせる
+    /// - Parameter color: コピーする色
+    private func copyColorCode(of color: ColorData) {
+        UIPasteboard.general.string = color.hexCode
+        toastType = .copySuccess
+        // 続けてコピーしたときに、前のお知らせの終了で早く消えないようにする
+        toastTask?.cancel()
+        toastTask = Task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            toastType = nil
+        }
     }
 }
 
