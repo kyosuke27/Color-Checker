@@ -102,6 +102,8 @@ struct ColorCheckerScreen: View {
                                 }
                             ), height: 180
                     )
+                    // 押す部品ではない色の見本の下に置き、誤タップを防ぐ
+                    InlineBannerAdView()
                     VStack {
                         // メモ入力欄
                         BaseTextField(
@@ -260,4 +262,5 @@ struct ColorCheckerScreen: View {
         onEvent: { viewModel.onEvent(event: $0) },
         state: viewModel.state)
     .environmentObject(appSetting)
+    .environmentObject(AdStartManager())
 }

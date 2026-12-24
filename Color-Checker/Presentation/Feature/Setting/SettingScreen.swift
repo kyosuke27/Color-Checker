@@ -15,6 +15,8 @@ struct SettingScreen: View {
                 RoundedRectangle(cornerRadius: 8)
                     .stroke(Color.extendedColors.component.borderColor, lineWidth: 1)
             )
+            // テーマの選択と離すため、枠の外に置く
+            InlineBannerAdView()
         }
         .onAppear {
             selectedImageType = appSettings.themeColor
@@ -62,4 +64,5 @@ struct SettingScreen: View {
     let appSetting = AppSettings(id: "1234", themeColor: SettingImageType.blueColor)
     SettingScreen()
         .environmentObject(appSetting)
+        .environmentObject(AdStartManager())
 }

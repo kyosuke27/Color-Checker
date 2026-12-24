@@ -1,12 +1,14 @@
 import SwiftUI
-import GoogleMobileAds
-import AppTrackingTransparency
+import UIKit
 
+/// タブの画面と下部メニューを並べる、アプリ全体の画面
 struct AppScreen: View {
     @State var activeTab: TabData = .home
     @EnvironmentObject var appSettings: AppSettings
     @EnvironmentObject var interstitialViewModel: InterstitialViewModel
     @StateObject var colorCheckerViewModel: ColorCheckerViewModel
+    /// 追跡許可の確認と広告開始の管理
+    @StateObject private var adStartManager = AdStartManager()
     init(colorCheckerViewModel: ColorCheckerViewModel) {
         self._colorCheckerViewModel = StateObject(wrappedValue: colorCheckerViewModel)
     }
@@ -24,11 +26,8 @@ struct AppScreen: View {
                     .tag(TabData.setting)
                     .toolbar(.hidden, for: .tabBar)
             }
-            VStack {
-                // AdSizeBanner:320*50サイズ
-                AdmobBannerView(AdSizeBanner)
-                    .frame(height: 50)
-            }
+            // 各画面の中に置くバナーへ、広告を読み込んでよいかを渡す
+            .environmentObject(adStartManager)
             CustomTabBar(
                 tint: Color.extendedColors.component.selectedTabColor,
                 activeColor: Color.extendedColors.component.defaultTabColor
@@ -40,7 +39,30 @@ struct AppScreen: View {
                 .scaledToFill()
                 .ignoresSafeArea()
         }
-        
+        .onAppear {
+            // 表示より先に前面になっていた場合は通知が届かないため、ここでも確認する
+            if UIApplication.shared.applicationState == .active {
+                startAdsAfterTrackingAnswer()
+            }
+        }
+        // 許可ダイアログはアプリが前面にあるときしか表示されない
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            startAdsAfterTrackingAnswer()
+        }
+        // 全画面広告も、追跡許可の回答後に読み込む
+        .onChange(of: adStartManager.isAdReady) { isAdReady in
+            guard isAdReady else { return }
+            Task {
+                await interstitialViewModel.start()
+            }
+        }
+    }
+
+    /// 追跡許可の回答を待ってから広告を開始する
+    private func startAdsAfterTrackingAnswer() {
+        Task {
+            await adStartManager.handleDidBecomeActive()
+        }
     }
     
     @ViewBuilder
@@ -84,26 +106,6 @@ struct TabItem: View {
         .onTapGesture {
             // activetabタブの入れ替え
             activeTab = tab
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            ATTrackingManager.requestTrackingAuthorization { status in
-                switch status {
-                case .notDetermined:
-                    print("トラッキング許可の有無が未設定です")
-
-                case .restricted:
-                    print("トラッキングが制限されています")
-
-                case .denied:
-                    print("トラッキングが拒否されました")
-
-                case .authorized:
-                    print("トラッキングが許可されました")
-
-                @unknown default:
-                    print("不明な状態です")
-                }
-            }
         }
     }
 }

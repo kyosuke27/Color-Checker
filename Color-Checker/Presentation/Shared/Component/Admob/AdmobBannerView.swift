@@ -15,7 +15,6 @@ struct AdmobBannerView: UIViewRepresentable {
         let keys = Bundle.main.infoDictionary?["ApiKeys"] as? [String: Any]
         let key = keys?["BannerKey"] as? String ?? ""
         banner.adUnitID = key
-        print("BannerKey \(key)")
         banner.load(Request())
         banner.delegate = context.coordinator
         return banner
