@@ -12,6 +12,6 @@ class AppState: ObservableObject {
     func updateThemeColor(_ type: SettingImageType) {
         let newSettings = AppSettings(id: appSetting.id, themeColor: type)
         self.appSetting = newSettings
-        reposiroty.save(self.appSetting)
+        try? reposiroty.save(self.appSetting)
     }
 }

@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 
 /// お気に入りの色をローカルファイルへ保存・取得するリポジトリの実装
 struct FavoriteColorRepositoryImpl: FavoriteColorRepository {
@@ -16,40 +15,36 @@ struct FavoriteColorRepositoryImpl: FavoriteColorRepository {
 
     /// 色の一覧を保存する（保存済みの内容は置き換わる）
     /// - Parameter colorData: 保存する色の配列
-    func saveColor(_ colorData: [ColorData]) {
-        iosFileManager.saveData(fileName: fileName, data: colorData)
+    /// - Throws: 保存に失敗した場合は `FileException`
+    func saveColor(_ colorData: [ColorData]) throws {
+        try iosFileManager.saveData(fileName: fileName, data: colorData)
     }
 
     /// 保存済みの色をすべて取得する
     /// - Returns: 保存済みの色の配列。未保存の場合は空
-    func getColor() -> [ColorData] {
+    /// - Throws: 読み込みに失敗した場合は `FileException`
+    func getColor() throws -> [ColorData] {
         do {
-            let colors: [ColorData] = try iosFileManager.getData(fileName: fileName)
-            return colors
-        } catch FileException.fileNotFound(let url) {
-            print("file not found : \(url)")
-            // 未保存の場合は空として扱う
+            return try iosFileManager.getData(fileName: fileName)
+        } catch FileException.fileNotFound {
+            // 未保存の場合だけ空として扱う。読み込み失敗まで空にすると、次の保存で元の色が消える
             return []
-        } catch {
-            // 読み込みや復元に失敗した場合は処理を続けず停止する
-            fatalError()
         }
     }
 
     /// 指定した色を削除する
     /// - Parameter id: 削除する色の識別子
-    func deleteColor(_ id: String) {
+    /// - Throws: 読み込みや保存に失敗した場合は `FileException`
+    func deleteColor(_ id: String) throws {
         // 指定した識別子以外の色だけを残して保存し直す
-        let colorsData = getColor().filter { $0.id != id }
-        saveColor(colorsData)
+        try saveColor(getColor().filter { $0.id != id })
     }
 
     /// タグで色を絞り込む
     /// - Parameter id: 絞り込むタグの識別子
     /// - Returns: タグが一致する色の配列
-    func searchByTagId(_ id: String) -> [ColorData] {
-        let colorsData = getColor().filter { $0.tagId == id }
-        return colorsData
+    /// - Throws: 読み込みに失敗した場合は `FileException`
+    func searchByTagId(_ id: String) throws -> [ColorData] {
+        try getColor().filter { $0.tagId == id }
     }
-
 }

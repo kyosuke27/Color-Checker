@@ -1,7 +1,10 @@
 import SwiftUI
 
+/// テーマカラーを選ぶ設定画面
 struct SettingScreen: View {
     @State var selectedImageType: SettingImageType = .defaultImage
+    /// 保存に失敗したことを知らせるか
+    @State private var isSaveErrorShown = false
     @EnvironmentObject var appSettings: AppSettings
     let appSettingReposiroty: AppSettingsRepository = AppSettingsRepositoryImpl()
     var body: some View {
@@ -20,6 +23,9 @@ struct SettingScreen: View {
         }
         .onAppear {
             selectedImageType = appSettings.themeColor
+        }
+        .alert(ToastType.saveFailedMessage, isPresented: $isSaveErrorShown) {
+            Button("OK", role: .cancel) {}
         }
         .padding()
         .background(
@@ -50,7 +56,11 @@ struct SettingScreen: View {
                 SettingImageCardView(selectedSetingImagType: selectedImageType, settingImageType: setting, side: 45, onTap: {
                     selectedImageType = setting
                     appSettings.themeColor = setting
-                    appSettingReposiroty.save(appSettings)
+                    do {
+                        try appSettingReposiroty.save(appSettings)
+                    } catch {
+                        isSaveErrorShown = true
+                    }
                 })
             }
             Spacer()

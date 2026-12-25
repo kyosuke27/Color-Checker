@@ -9,8 +9,12 @@ class ColorCheckerViewModel: ObservableObject {
     // reposiroty
     let favoriteColorRepository: FavoriteColorRepository = FavoriteColorRepositoryImpl()
     let tagRepository: TagRepository = TagRepositoryImpl()
-    // log const
-    private let TAG: String = "ColorCheckerViewModel"
+    /// タグの削除処理
+    private let deleteTagUseCase = DeleteTagUseCase()
+    /// 保存回数に応じて、保存後にすることを決める処理
+    private let afterSaveUseCase = AfterSaveUseCase()
+    /// お知らせを一定時間後に消す処理
+    private var toastTask: Task<Void, Never>?
 
     init(interStitialViewModel: InterstitialViewModel) {
         self.state = ColorCheckerState(
@@ -40,6 +44,12 @@ class ColorCheckerViewModel: ObservableObject {
         case let .changeColor(colorSettingType, value):
             changeColor(type: colorSettingType, value: value)
 
+        case let .useColor(color):
+            useColor(color)
+
+        case let .showError(message):
+            showToast(.error(message))
+
         case let .changeMemoText(text):
             changeMemoText(text: text)
 
@@ -64,6 +74,12 @@ class ColorCheckerViewModel: ObservableObject {
         case .saveData:
             saveColor()
 
+        case .reviewRequested:
+            state.isReviewRequested = false
+
+        case .paletteSaved:
+            showToast(.success)
+
         case .saveTag:
             saveTag()
 
@@ -76,7 +92,7 @@ class ColorCheckerViewModel: ObservableObject {
     // MARK: Event Function
     
     private func onAppear() {
-        state.tagsData = tagRepository.readAll()
+        loadTags()
     }
     
     private func changeColor(type: ColorSettingType, value: Int) {
@@ -92,6 +108,14 @@ class ColorCheckerViewModel: ObservableObject {
             }
         }
     
+    /// 写真や色コードから取り出した色を、入力中の色にする
+    /// - Parameter color: 使う色
+    private func useColor(_ color: RGBValue) {
+        state.red = color.red
+        state.green = color.green
+        state.blue = color.blue
+    }
+
     private func changeMemoText(text: String) {
         state.memoText = text
     }
@@ -127,67 +151,28 @@ class ColorCheckerViewModel: ObservableObject {
         private func changeOpacity(value: Double) {
             state.opacity = value
         }
-        
-        private func clearState() {
-            state.red = 0
-            state.green = 0
-            state.blue = 0
-            state.memoText = ""
-        }
-        
-        // MARK: エラーチェック
-    
-        // 入力されたRGBチェック
-        private func checkRGB(red: Int, green: Int, blue: Int) -> String? {
-            let UPPER_LIMIT = 255
-            let LOWER_LIMIT = 0
-            if  state.red > UPPER_LIMIT || state.green > UPPER_LIMIT || state.blue > UPPER_LIMIT {
-                let message = "入力値は255以下にしてください。"
-                return message
-            }
-            if state.red < LOWER_LIMIT || state.green < LOWER_LIMIT || state.blue < LOWER_LIMIT {
-                let message = "入力値は0以上にしてください。"
-                return message
-            }
-            
-            return nil
-        }
-    
-        // メッセージの長さをチェック
-        private func checkMessageLimit(messageText: String) -> String? {
-            let MESSAGE_LIMIT = 20
-            
-            if state.memoText.count > MESSAGE_LIMIT {
-                let message = "入力値は20文字以下にしてください。"
-                return message
-            }
-            return nil
-        }
-    
-    private func delayChangeToastNil() {
-        Task {
-            try await Task.sleep(nanoseconds: 3_000_000_000)
-            changeToastType(type: nil)
+
+    /// お知らせを表示し、一定時間後に消す
+    /// - Parameter type: 表示するお知らせ
+    private func showToast(_ type: ToastType) {
+        state.toastType = type
+        // 続けて表示したときに、前のお知らせの終了で早く消えないようにする
+        toastTask?.cancel()
+        toastTask = Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard !Task.isCancelled else { return }
+            state.toastType = nil
         }
     }
-    
+
     /// 入力中の色を検証し、お気に入りに保存する
     private func saveColor() {
-        // RGB範囲チェック
-        if let valid = checkRGB(red: state.red, green: state.green, blue: state.blue) {
-            state.toastType = .error(valid)
-            delayChangeToastNil()
+        if let message = ColorInputValidator.rgbError([state.red, state.green, state.blue])
+            ?? ColorInputValidator.memoError(state.memoText) {
+            showToast(.error(message))
             return
         }
-        // メッセージの長さをチェック
-        if let valid = checkMessageLimit(messageText: state.memoText) {
-            state.toastType = .error(valid)
-            delayChangeToastNil()
-            return
-        }
-        var colorsData = favoriteColorRepository.getColor()
-        // Add New Favorite Data
-        let saveColorData = ColorData(
+        let color = ColorData(
             id: UUID().uuidString,
             red: ColorConverter.clamp(state.red),
             green: ColorConverter.clamp(state.green),
@@ -197,31 +182,60 @@ class ColorCheckerViewModel: ObservableObject {
             memo: state.memoText,
             tagId: state.isSelectedTagId
         )
-        colorsData.append(saveColorData)
-        // Save Favorite Colors Data
-        favoriteColorRepository.saveColor(colorsData)
-        state.toastType = .success
-        delayChangeToastNil()
-        self.interstitialViewModel.showAd()
+        do {
+            try favoriteColorRepository.saveColor(favoriteColorRepository.getColor() + [color])
+        } catch {
+            showToast(.error(ToastType.saveFailedMessage))
+            return
+        }
+        showToast(.success)
+        switch afterSaveUseCase.execute() {
+        case .none:
+            break
+
+        case .showAd:
+            interstitialViewModel.showAd()
+
+        case .requestReview:
+            state.isReviewRequested = true
+        }
     }
-    
+
+    /// 入力中の名前でタグを保存する
     private func saveTag() {
         if state.tagName.isEmpty {
             return
         }
-        // Create Tag
         let tag = Tag(id: UUID().uuidString, tagName: state.tagName)
-        state.tagsData.append(tag)
-        print("state.tagsData \(state.tagsData)")
-        tagRepository.save(state.tagsData)
-        state.tagsData = tagRepository.readAll()
-    }
-    
-    private func deleteTag(tag: Tag?) {
-        guard let deleteTag = tag else {
-            return
+        do {
+            // 画面の一覧ではなく保存済みの一覧に足し、読み込めなかったタグを消さないようにする
+            try tagRepository.save(tagRepository.readAll() + [tag])
+            state.tagsData = try tagRepository.readAll()
+        } catch {
+            showToast(.error(ToastType.saveFailedMessage))
         }
-        tagRepository.delete(deleteTag)
-        state.tagsData = tagRepository.readAll()
+    }
+
+    /// タグを削除し、選択中なら選択を外す
+    /// - Parameter tag: 削除するタグ
+    private func deleteTag(tag: Tag) {
+        do {
+            try deleteTagUseCase.execute(tag)
+            loadTags()
+        } catch {
+            showToast(.error(ToastType.deleteFailedMessage))
+        }
+    }
+
+    /// タグを読み込み、なくなったタグの選択を外す
+    private func loadTags() {
+        do {
+            state.tagsData = try tagRepository.readAll()
+            if !state.tagsData.contains(where: { $0.id == state.isSelectedTagId }) {
+                state.isSelectedTagId = ""
+            }
+        } catch {
+            showToast(.error(ToastType.loadFailedMessage))
+        }
     }
 }

@@ -18,13 +18,10 @@ enum ColorConverter {
 
     /// 入力欄の文字列を0〜255の値に変換する
     /// - Parameter text: 入力欄の文字列
-    /// - Returns: 0〜255に収めた値（空文字は255、数字以外は0）
+    /// - Returns: 0〜255に収めた値（空文字と数字以外は0）
     static func clamp(text: String) -> Int {
-        // 空欄は初期化直後の状態として255にそろえる（既存の編集画面の動作を維持）
-        if text.isEmpty {
-            return maxComponent
-        }
-        return clamp(Int(text) ?? 0)
+        // 空欄は、入力欄に薄く出る見本と作成画面に合わせて0とする
+        clamp(Int(text) ?? 0)
     }
 
     /// RGBから16進数の色コードを作る

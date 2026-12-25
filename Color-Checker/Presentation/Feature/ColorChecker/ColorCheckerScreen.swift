@@ -1,13 +1,21 @@
 import SwiftUI
 import UIKit
-import GoogleMobileAds
+import PhotosUI
+import StoreKit
 
+/// 色を作って保存する画面
 struct ColorCheckerScreen: View {
     @EnvironmentObject var appSettitngs: AppSettings
     @EnvironmentObject var interstitialViewModel: InterstitialViewModel
     let onEvent: (ColorCheckerEvent) -> Void
     var state: ColorCheckerState
-    
+    /// 選んだ写真
+    @State private var photoItem: PhotosPickerItem?
+    /// 色を取る写真
+    @State private var photoReader: PhotoColorReader?
+    /// アプリの評価をお願いする処理
+    @Environment(\.requestReview) private var requestReview
+
     var body: some View {
         ScrollView {
             ZStack {
@@ -59,6 +67,11 @@ struct ColorCheckerScreen: View {
                             rgbRowBackground: appSettitngs.themeColor.stringValue.rgbArea.background,
                         )
                         .padding(.top, 12)
+                        HexInputRow(
+                            theme: appSettitngs.themeColor.stringValue,
+                            onColor: { onEvent(.useColor($0)) },
+                            onError: { onEvent(.showError("6桁の色コードを入力してください。")) }
+                        )
                     } else if state.colorCheckerType == .Slider {
                         VStack {
                             SliderView(
@@ -90,6 +103,15 @@ struct ColorCheckerScreen: View {
                             )
                             
                         }
+                    }
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        Label("写真から色を取る", systemImage: "photo")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(appSettitngs.themeColor.stringValue.fontColor)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10)
+                                    .stroke(appSettitngs.themeColor.stringValue.borderColor, lineWidth: 1)
+                            )
                     }
                     ColorArea(
                         color:
@@ -251,6 +273,38 @@ struct ColorCheckerScreen: View {
                 .scaledToFill()
                 .ignoresSafeArea()
         )
+        .onChange(of: photoItem) { item in
+            guard let item else { return }
+            Task {
+                await loadPhoto(item)
+            }
+        }
+        .onChange(of: state.isReviewRequested) { isRequested in
+            guard isRequested else { return }
+            requestReview()
+            onEvent(.reviewRequested)
+        }
+        .sheet(item: $photoReader) { reader in
+            PhotoColorScreen(
+                reader: reader,
+                theme: appSettitngs.themeColor.stringValue,
+                onUse: { onEvent(.useColor($0)) },
+                onPaletteSaved: { onEvent(.paletteSaved) }
+            )
+        }
+    }
+
+    /// 選んだ写真を読み込み、色を取る画面を開く
+    /// - Parameter item: 選んだ写真
+    private func loadPhoto(_ item: PhotosPickerItem) async {
+        let data = try? await item.loadTransferable(type: Data.self)
+        // 同じ写真をもう一度選べるよう、選択を戻す
+        photoItem = nil
+        guard let data, let reader = PhotoColorReader(data: data) else {
+            onEvent(.showError("写真を読み込めませんでした。"))
+            return
+        }
+        photoReader = reader
     }
 }
 

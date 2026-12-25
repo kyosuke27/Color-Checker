@@ -4,14 +4,17 @@ import XCTest
 
 /// 端末のファイルを使わず、メモリー上に保存するテスト用の部品
 @MainActor
-private final class InMemoryFileManager: IOSFileManger {
+final class InMemoryFileManager: IOSFileManger {
     /// ファイル名ごとに保存したJSONデータ
     private var files: [String: Data] = [:]
+    /// 読み込みを失敗させるか
+    var isBroken = false
 
     /// メモリー上のデータを読み込んで復元する
     /// - Parameter fileName: 読み込むファイル名
     /// - Returns: 復元したデータ
     func getData<T: Codable>(fileName: String) throws -> T {
+        if isBroken { throw FileException.readFailed }
         // 未保存のファイル名は、実機と同じ「ファイルなし」のエラーにする
         guard let data = files[fileName] else {
             throw FileException.fileNotFound(URL(fileURLWithPath: fileName))
@@ -46,10 +49,10 @@ final class Color_CheckerTests: XCTestCase {
     /// 指定した色を保存済みのリポジトリを作る
     /// - Parameter colors: あらかじめ保存しておく色の配列
     /// - Returns: メモリー保存を使い、colorsを保存した状態のリポジトリ
-    private func makeRepository(with colors: [ColorData]) -> FavoriteColorRepositoryImpl {
+    private func makeRepository(with colors: [ColorData]) throws -> FavoriteColorRepositoryImpl {
         // 実ファイルを汚さないよう、メモリー保存の部品を差し込む
         let repository = FavoriteColorRepositoryImpl(iosFileManager: InMemoryFileManager())
-        repository.saveColor(colors)
+        try repository.saveColor(colors)
         return repository
     }
 
@@ -61,25 +64,25 @@ final class Color_CheckerTests: XCTestCase {
     }
 
     /// 何も保存していないときは、空の配列を返す
-    func testGetColorReturnsEmptyWhenNothingIsSaved() {
+    func testGetColorReturnsEmptyWhenNothingIsSaved() throws {
         let repository = FavoriteColorRepositoryImpl(iosFileManager: InMemoryFileManager())
 
-        XCTAssertTrue(repository.getColor().isEmpty)
+        XCTAssertTrue(try repository.getColor().isEmpty)
     }
 
     /// 削除したIDの色だけが消え、ほかの色は残る
-    func testDeleteColorRemovesOnlyTheSelectedColor() {
-        let repository = makeRepository(with: [color(id: "a", tagId: ""), color(id: "b", tagId: "")])
+    func testDeleteColorRemovesOnlyTheSelectedColor() throws {
+        let repository = try makeRepository(with: [color(id: "a", tagId: ""), color(id: "b", tagId: "")])
 
-        repository.deleteColor("a")
+        try repository.deleteColor("a")
 
-        XCTAssertEqual(repository.getColor().map(\.id), ["b"])
+        XCTAssertEqual(try repository.getColor().map(\.id), ["b"])
     }
 
     /// タグIDで検索すると、一致する色だけが返る
-    func testSearchByTagIdReturnsOnlyMatchingColors() {
-        let repository = makeRepository(with: [color(id: "a", tagId: "work"), color(id: "b", tagId: "hobby")])
+    func testSearchByTagIdReturnsOnlyMatchingColors() throws {
+        let repository = try makeRepository(with: [color(id: "a", tagId: "work"), color(id: "b", tagId: "hobby")])
 
-        XCTAssertEqual(repository.searchByTagId("hobby").map(\.id), ["b"])
+        XCTAssertEqual(try repository.searchByTagId("hobby").map(\.id), ["b"])
     }
 }

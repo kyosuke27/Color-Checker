@@ -27,4 +27,10 @@ extension ColorData {
     var hexCode: String {
         "#" + ColorConverter.hex(red: red, green: green, blue: blue)
     }
+
+    /// タグだけを外した色を作る
+    /// - Returns: タグなしの同じ色
+    func removingTag() -> ColorData {
+        ColorData(id: id, red: red, green: green, blue: blue, alpha: alpha, hexColor: hexColor, memo: memo, tagId: "")
+    }
 }

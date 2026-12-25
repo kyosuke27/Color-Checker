@@ -6,6 +6,13 @@ enum ToastType {
     case copySuccess
     case error(String)
     case none
+
+    /// 読み込みに失敗したときの文
+    static let loadFailedMessage = "読み込めませんでした。"
+    /// 保存に失敗したときの文
+    static let saveFailedMessage = "保存できませんでした。"
+    /// 削除に失敗したときの文
+    static let deleteFailedMessage = "削除できませんでした。"
 }
 
 struct ToastView: View {

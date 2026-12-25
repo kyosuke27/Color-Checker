@@ -12,7 +12,7 @@ struct AppSettingsRepositoryImpl: AppSettingsRepository {
         self.iosManager = iosManager
     }
     /// 保存済みの設定を読み込む
-    /// - Returns: 保存済みの設定。未保存の場合は初期設定
+    /// - Returns: 保存済みの設定。未保存や読み込めない場合は初期設定
     func read() -> AppSettings {
         do {
             let appSettings: AppSettingsDto = try iosManager.getData(fileName: fileName)
@@ -23,15 +23,16 @@ struct AppSettingsRepositoryImpl: AppSettingsRepository {
             // UUIDはここだけで採番する
             return AppSettings(id: UUID().uuidString, themeColor: SettingImageType.defaultImage)
         } catch {
-            // 読み込みや復元に失敗した場合は処理を続けず停止する
-            fatalError()
+            // 見た目の設定だけなので、起動できなくなるより初期設定で続ける
+            return AppSettings(id: UUID().uuidString, themeColor: SettingImageType.defaultImage)
         }
     }
 
     /// 設定を保存する
     /// - Parameter appSettins: 保存する設定
-    func save(_ appSettins: AppSettings) {
-        iosManager.saveData(fileName: fileName, data: mapToDto(appSettins))
+    /// - Throws: 保存に失敗した場合は `FileException`
+    func save(_ appSettins: AppSettings) throws {
+        try iosManager.saveData(fileName: fileName, data: mapToDto(appSettins))
     }
     /// 保存用データを、アプリで使う設定へ変換する
     /// - Parameter appSettingDto: 保存用データ

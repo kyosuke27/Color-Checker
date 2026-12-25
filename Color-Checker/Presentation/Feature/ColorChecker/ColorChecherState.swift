@@ -13,6 +13,8 @@ struct ColorCheckerState {
     var tagName: String
     var tagsData: [Tag]
     var isSelectedTagId: String
+    /// アプリの評価をお願いするか
+    var isReviewRequested = false
     
     var color: Color {
         get {

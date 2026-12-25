@@ -13,6 +13,8 @@ struct EditFavoriteColorScreen: View {
     @State var color: Color = .white
     @State var opacity: Float = 1.0
     @State var isShowToastType: ToastType?
+    /// お知らせを一定時間後に消す処理
+    @State private var toastTask: Task<Void, Never>?
     @State var memoText: String = ""
     @State var tagSelectedIndex: String = ""
     @State var tagData: [Tag] = []
@@ -91,12 +93,12 @@ struct EditFavoriteColorScreen: View {
         return Color.rgba(r: r, g: g, b: b, a: Double(opacity))
     }
     
-    /// 編集中の内容でお気に入りの色を更新して保存する
+    /// 入力を確認し、編集中の内容でお気に入りの色を更新する
     private func updateColor() {
-        // Get Favorite Colors Data
-        
-        var colorsData: [ColorData] = reposiroty.getColor()
-        // Add New Favorite Data
+        if let message = inputError ?? ColorInputValidator.memoError(memoText) {
+            showToast(.error(message))
+            return
+        }
         // RGBと色コードがずれないよう、同じ値から両方を作る
         let rgb = currentRGB
         let saveColorData = ColorData(
@@ -109,50 +111,61 @@ struct EditFavoriteColorScreen: View {
             memo: memoText,
             tagId: tagSelectedIndex
         )
-        if let index = colorsData.firstIndex(where: { $0.id == selectedColor.id }) {
-            colorsData[index] = saveColorData
-            reposiroty.saveColor(colorsData)
-            return
-        } else {
-            return
+        do {
+            var colors = try reposiroty.getColor()
+            guard let index = colors.firstIndex(where: { $0.id == selectedColor.id }) else {
+                showToast(.error(ToastType.saveFailedMessage))
+                return
+            }
+            colors[index] = saveColorData
+            try reposiroty.saveColor(colors)
+            showToast(.update)
+        } catch {
+            showToast(.error(ToastType.saveFailedMessage))
         }
     }
-    
-    private func getColor() {
-        let colorsData: [ColorData] = reposiroty.getColor()
-        print("colorsData : \(colorsData)")
-        colorsData.forEach { color in
-            print(color)
+
+    /// 入力欄のRGBのエラーメッセージ。スライダーの場合や、問題がない場合はnil
+    private var inputError: String? {
+        guard checkerType == .Input else { return nil }
+        return ColorInputValidator.rgbError([red, green, blue].map { $0.stringToInt() })
+    }
+
+    /// タグを読み込み、なくなったタグの選択を外す
+    private func loadTags() {
+        do {
+            tagData = try tagReposiroty.readAll()
+            if !tagData.contains(where: { $0.id == tagSelectedIndex }) {
+                tagSelectedIndex = ""
+            }
+        } catch {
+            showToast(.error(ToastType.loadFailedMessage))
         }
     }
-    
-    /// RGB入力値の範囲エラーを返す（0〜255に収めた後で判定するため、現状は常にnil）
-    /// - Parameters:
-    ///   - red: 赤の入力値
-    ///   - green: 緑の入力値
-    ///   - blue: 青の入力値
-    /// - Returns: エラーメッセージ。問題なければnil
-    private func isValidRGB(red: String, green: String, blue: String) -> String? {
-        let upperLimit = 255
-        let r = ColorConverter.clamp(text: red)
-        let g = ColorConverter.clamp(text: green)
-        let b = ColorConverter.clamp(text: blue)
-        if r > upperLimit || g > upperLimit || b > upperLimit {
-            return "入力値は255以下にしてください。"
+
+    /// タグを削除する
+    /// - Parameter tag: 削除するタグ
+    private func deleteTag(_ tag: Tag) {
+        do {
+            try DeleteTagUseCase(colorRepository: reposiroty, tagRepository: tagReposiroty).execute(tag)
+            loadTags()
+        } catch {
+            showToast(.error(ToastType.deleteFailedMessage))
         }
-        return nil
     }
-    
-    private func isValidMessage(messageText: String) -> String? {
-        let messageLimit = 20
-        
-        if memoText.count > messageLimit {
-            let message = "入力値は20文字以下にしてください。"
-            return message
+
+    /// お知らせを表示し、一定時間後に消す
+    /// - Parameter type: 表示するお知らせ
+    private func showToast(_ type: ToastType) {
+        isShowToastType = type
+        toastTask?.cancel()
+        toastTask = Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard !Task.isCancelled else { return }
+            isShowToastType = nil
         }
-        return nil
     }
-    
+
     var body: some View {
         ScrollView {
             ZStack {
@@ -190,8 +203,6 @@ struct EditFavoriteColorScreen: View {
                                 isResetting = false
                                 return
                             }
-                            print("isResetting \(isResetting)")
-                            print("red: \(redSlider) green: \(greenSlider) blue: \(blueSlider)")
                             self.color = RGBtoColor(r: redSlider, g: greenSlider, b: blueSlider)
                         }
                     }
@@ -207,9 +218,7 @@ struct EditFavoriteColorScreen: View {
                                             themeColor: appSettitngs.themeColor.stringValue,
                                             tag: tag,
                                             onTap: { tagSelectedIndex = tag.id },
-                                            onDeleteTap: { tagReposiroty.delete(tag)
-                                            tagData = tagReposiroty.readAll()
-                                        })
+                                            onDeleteTap: { deleteTag(tag) })
                                     }
                                 }
                             }
@@ -228,13 +237,8 @@ struct EditFavoriteColorScreen: View {
                     }
                     HStack {
                         BaseButton(text: "カラー表示", width: 360, bodyColor: appSettitngs.themeColor.stringValue.registerButtonColor.registerButtonBackgroundColor, borderColor: appSettitngs.themeColor.stringValue.borderColor, fontColor: appSettitngs.themeColor.stringValue.registerButtonColor.registerButtonFontColor, onTap: {
-                            if let valid = isValidRGB(red: red, green: green, blue: blue) {
-                                self.isShowToastType = .error(valid)
-                                Task {
-                                    try await Task.sleep(nanoseconds: 3_000_000_000)
-                                    self.isShowToastType = nil
-                                }
-                                return
+                            if let message = inputError {
+                                showToast(.error(message))
                             } else {
                                 color = RGBtoColor()
                             }
@@ -242,37 +246,14 @@ struct EditFavoriteColorScreen: View {
                     }
                     HStack {
                         BaseButton(text: "更新", width: 360, bodyColor: appSettitngs.themeColor.stringValue.registerButtonColor.registerButtonBackgroundColor, borderColor: appSettitngs.themeColor.stringValue.borderButtonColor, fontColor: appSettitngs.themeColor.stringValue.registerButtonColor.registerButtonFontColor, onTap: {
-                            if checkerType == .Input {
-                                if let valid = isValidRGB(red: red, green: green, blue: blue) {
-                                    self.isShowToastType = .error(valid)
-                                    Task {
-                                        try await Task.sleep(nanoseconds: 3_000_000_000)
-                                        self.isShowToastType = nil
-                                    }
-                                    return
-                                }
-                                if let valid = isValidMessage(messageText: memoText) {
-                                    self.isShowToastType = .error(valid)
-                                    Task {
-                                        try await Task.sleep(nanoseconds: 3_000_000_000)
-                                        self.isShowToastType = nil
-                                    }
-                                    return
-                                }
-                            }
                             updateColor()
-                            self.isShowToastType = .update
-                            Task {
-                                try await Task.sleep(nanoseconds: 3_000_000_000)
-                                self.isShowToastType = nil
-                            }
                         })
                     }
                     Spacer()
                     
                 }
                 .onAppear {
-                    tagData = tagReposiroty.readAll()
+                    loadTags()
                 }
                 .toolbar {
                     ToolbarItem(placement: .keyboard) {

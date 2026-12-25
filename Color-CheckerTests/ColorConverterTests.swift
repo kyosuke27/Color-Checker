@@ -14,9 +14,9 @@ final class ColorConverterTests: XCTestCase {
         XCTAssertEqual(ColorConverter.clamp(256), 255)
     }
 
-    /// 空文字は255、数字以外は0、数字は0〜255に収めた値になることを確認する
+    /// 空文字と数字以外は0、数字は0〜255に収めた値になることを確認する
     func testClampTextConvertsInputText() {
-        XCTAssertEqual(ColorConverter.clamp(text: ""), 255)
+        XCTAssertEqual(ColorConverter.clamp(text: ""), 0)
         XCTAssertEqual(ColorConverter.clamp(text: "abc"), 0)
         XCTAssertEqual(ColorConverter.clamp(text: "12"), 12)
         XCTAssertEqual(ColorConverter.clamp(text: "300"), 255)

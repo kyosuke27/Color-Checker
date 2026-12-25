@@ -19,7 +19,7 @@ struct AppScreen: View {
                     .tag(TabData.home)
                 // デフォルトのtabBarは非表示にする
                     .toolbar(.hidden, for: .tabBar)
-                FavoriteColorScreen()
+                FavoriteColorScreen(onCreateTap: { activeTab = .home })
                     .tag(TabData.favorite)
                     .toolbar(.hidden, for: .tabBar)
                 SettingScreen()
