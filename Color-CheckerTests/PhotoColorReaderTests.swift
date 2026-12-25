@@ -1,4 +1,5 @@
 import CoreGraphics
+import ImageIO
 import XCTest
 @testable import Color_Checker
 
@@ -38,6 +39,21 @@ final class PhotoColorReaderTests: XCTestCase {
 
         XCTAssertEqual(reader.color(at: CGPoint(x: -1, y: -1)), RGBValue(red: 255, green: 0, blue: 0))
         XCTAssertEqual(reader.color(at: CGPoint(x: 1, y: 2)), RGBValue(red: 0, green: 0, blue: 255))
+    }
+
+    /// 横倒しで記録された写真でも、見た目どおりの位置の色を返すことを確認する
+    func testAppliesPhotoOrientation() throws {
+        let data = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil))
+        // 180度回して表示する指定（EXIFの3）なので、上が青、下が赤に見える
+        let properties = [kCGImagePropertyOrientation: 3] as CFDictionary
+        CGImageDestinationAddImage(destination, try makeImage(), properties)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+
+        let reader = try XCTUnwrap(PhotoColorReader(data: data as Data))
+
+        XCTAssertEqual(reader.color(at: CGPoint(x: 0.5, y: 0.2)), RGBValue(red: 0, green: 0, blue: 255))
+        XCTAssertEqual(reader.color(at: CGPoint(x: 0.5, y: 0.8)), RGBValue(red: 255, green: 0, blue: 0))
     }
 
     /// 画像ではないデータは読み込まないことを確認する

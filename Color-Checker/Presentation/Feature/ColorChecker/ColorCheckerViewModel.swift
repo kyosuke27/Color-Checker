@@ -56,8 +56,8 @@ class ColorCheckerViewModel: ObservableObject {
         case let .changeOpacity(value):
             changeOpacity(value: value)
         
-        case let .changeToastType(type):
-            changeToastType(type: type)
+        case .colorCopied:
+            showToast(.copySuccess)
         
         case .changeTagModal:
             changeShowTagModal()
@@ -118,10 +118,6 @@ class ColorCheckerViewModel: ObservableObject {
 
     private func changeMemoText(text: String) {
         state.memoText = text
-    }
-    
-    private func changeToastType(type: ToastType?) {
-        state.toastType = type
     }
     
     private func changeTagNameText(tagNameText: String) {

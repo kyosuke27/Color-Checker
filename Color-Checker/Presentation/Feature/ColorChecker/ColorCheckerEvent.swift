@@ -25,8 +25,8 @@ enum ColorCheckerEvent {
     case selectTagId(String)
     // 入力タイプの変更
     case changePickerType(ColorCheckerType)
-    // トーストを変更する
-    case changeToastType(ToastType?)
+    /// RGBの値をコピーした
+    case colorCopied
     /// 評価のお願いを出した
     case reviewRequested
     /// パレットを保存した

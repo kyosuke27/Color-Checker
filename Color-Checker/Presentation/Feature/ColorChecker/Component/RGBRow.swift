@@ -4,7 +4,8 @@ struct RGBRow: View {
     @Binding var red: String
     @Binding var green: String
     @Binding var blue: String
-    @Binding var isShowToastType: ToastType?
+    /// 値をコピーしたときの処理
+    let onCopy: () -> Void
     let borderColor: Color
     let background: Color
     let rgbRowBackground: Color
@@ -19,11 +20,7 @@ struct RGBRow: View {
             Spacer()
             Button {
                 UIPasteboard.general.string = "\(red),\(green),\(blue)"
-                isShowToastType = .copySuccess
-                Task {
-                    try await Task.sleep(nanoseconds: 3_000_000_000)
-                    self.isShowToastType = nil
-                }
+                onCopy()
             } label: {
                 Image(systemName: "list.clipboard.fill")
                     .resizable()
@@ -56,7 +53,6 @@ private struct PreviewContainer: View {
     @State private var red = "255"
     @State private var green = "255"
     @State private var blue = "255"
-    @State private var isShowToastType: ToastType?
     let borderColor: Color = .black
     let backgtound: Color = .black
 
@@ -65,7 +61,7 @@ private struct PreviewContainer: View {
             red: $red,
             green: $green,
             blue: $blue,
-            isShowToastType: $isShowToastType,
+            onCopy: {},
             borderColor: borderColor,
             background: backgtound,
             rgbRowBackground: .black

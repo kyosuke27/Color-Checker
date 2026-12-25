@@ -26,6 +26,8 @@ struct FavoriteColorScreen: View {
     @State private var mode = Mode.colors
     /// 表示する色（絞り込み後）
     @State private var colorsData: [ColorData] = []
+    /// 色の読み込みに失敗したか
+    @State private var isColorLoadFailed = false
     /// 保存済みのタグ
     @State private var tagData: [Tag] = []
     /// 保存済みのパレット
@@ -186,7 +188,14 @@ struct FavoriteColorScreen: View {
     /// 色が0件のときの案内
     @ViewBuilder
     private var emptyGuide: some View {
-        if selectedTagId.isEmpty {
+        if isColorLoadFailed {
+            // 色が消えたと誤解されないよう、0件の案内とは分ける
+            EmptyGuideView(
+                systemImage: "exclamationmark.triangle",
+                message: "保存した色を読み込めませんでした。\nアプリを開き直してください。",
+                theme: theme
+            )
+        } else if selectedTagId.isEmpty {
             EmptyGuideView(
                 systemImage: "paintpalette",
                 message: "保存した色が、ここに並びます。\nスライダーや写真から色を作ってみましょう。",
@@ -244,17 +253,28 @@ struct FavoriteColorScreen: View {
 
     /// 色・タグ・パレットを読み込む
     private func load() {
+        isColorLoadFailed = false
+        // 1つが読めなくても、ほかの一覧は表示できるように分けて読み込む
         do {
             tagData = try tagRepository.readAll()
             // ほかの画面でタグが消された場合は、絞り込みを解除する
             if !tagData.contains(where: { $0.id == selectedTagId }) {
                 selectedTagId = ""
             }
+        } catch {
+            showToast(.error(ToastType.loadFailedMessage))
+        }
+        do {
             if selectedTagId.isEmpty {
                 colorsData = try repository.getColor()
             } else {
                 colorsData = try repository.searchByTagId(selectedTagId)
             }
+        } catch {
+            isColorLoadFailed = true
+            showToast(.error(ToastType.loadFailedMessage))
+        }
+        do {
             palettes = try paletteRepository.getAll()
         } catch {
             showToast(.error(ToastType.loadFailedMessage))

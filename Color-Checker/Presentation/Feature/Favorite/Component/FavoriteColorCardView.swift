@@ -19,11 +19,11 @@ struct FavoriteColorCardView: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            HStack(alignment: .top) {
+            HStack(alignment: .top, spacing: 4) {
                 VStack(alignment: .center) {
                         ColorCardView(color: Color.rgba(r: Double(colorData.red), g: Double(colorData.green), b: Double(colorData.blue)), side: height)
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 // 押しやすいよう、RGBと色コードの範囲全体をコピーボタンにする
                 Button {
                     onCopyTap()
@@ -48,7 +48,7 @@ struct FavoriteColorCardView: View {
                 }
                 .accessibilityLabel("色コード \(colorData.hexCode) をコピー")
                 .padding(.trailing, 4)
-                Spacer()
+                Spacer(minLength: 0)
                 Button {
                     onDeleteTap()
                 } label: {

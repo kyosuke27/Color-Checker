@@ -11,6 +11,8 @@ struct ColorCheckerScreen: View {
     var state: ColorCheckerState
     /// 選んだ写真
     @State private var photoItem: PhotosPickerItem?
+    /// 写真を読み込んでいる最中か
+    @State private var isPhotoLoading = false
     /// 色を取る写真
     @State private var photoReader: PhotoColorReader?
     /// アプリの評価をお願いする処理
@@ -56,12 +58,7 @@ struct ColorCheckerScreen: View {
                                     onEvent(.changeColor(.blue, newValue.stringToInt()))
                                 }
                             ),
-                            isShowToastType: Binding<ToastType?>(
-                                get: { state.toastType },
-                                set: {newValue in
-                                    onEvent(.changeToastType(newValue))
-                                }
-                            ),
+                            onCopy: { onEvent(.colorCopied) },
                             borderColor: appSettitngs.themeColor.stringValue.borderColor,
                             background: appSettitngs.themeColor.stringValue.textFieldColor.textBackgroundColor,
                             rgbRowBackground: appSettitngs.themeColor.stringValue.rgbArea.background,
@@ -105,7 +102,14 @@ struct ColorCheckerScreen: View {
                         }
                     }
                     PhotosPicker(selection: $photoItem, matching: .images) {
-                        Label("写真から色を取る", systemImage: "photo")
+                        Group {
+                            // iCloudの写真は取得に時間がかかるため、読み込み中だと分かるようにする
+                            if isPhotoLoading {
+                                ProgressView()
+                            } else {
+                                Label("写真から色を取る", systemImage: "photo")
+                            }
+                        }
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .foregroundStyle(appSettitngs.themeColor.stringValue.fontColor)
                             .overlay(
@@ -113,6 +117,7 @@ struct ColorCheckerScreen: View {
                                     .stroke(appSettitngs.themeColor.stringValue.borderColor, lineWidth: 1)
                             )
                     }
+                    .disabled(isPhotoLoading)
                     ColorArea(
                         color:
                             Binding<Color>(
@@ -258,13 +263,14 @@ struct ColorCheckerScreen: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                if let type = state.toastType {
-                    VStack {
-                        ToastView(toastType: type)
-                        Spacer()
-                    }
+            }
+        }
+        // スクロールの位置にかかわらず見えるよう、画面の上端に重ねる
+        .overlay(alignment: .top) {
+            if let type = state.toastType {
+                ToastView(toastType: type)
                     .padding()
-                }
+                    .allowsHitTesting(false)
             }
         }
         .background(
@@ -297,6 +303,8 @@ struct ColorCheckerScreen: View {
     /// 選んだ写真を読み込み、色を取る画面を開く
     /// - Parameter item: 選んだ写真
     private func loadPhoto(_ item: PhotosPickerItem) async {
+        isPhotoLoading = true
+        defer { isPhotoLoading = false }
         let data = try? await item.loadTransferable(type: Data.self)
         // 同じ写真をもう一度選べるよう、選択を戻す
         photoItem = nil

@@ -186,7 +186,7 @@ struct EditFavoriteColorScreen: View {
                             red: $red,
                             green: $green,
                             blue: $blue,
-                            isShowToastType: $isShowToastType,
+                            onCopy: { showToast(.copySuccess) },
                             borderColor: appSettitngs.themeColor.stringValue.borderColor,
                             background: appSettitngs.themeColor.stringValue.textFieldColor.textBackgroundColor,
                             rgbRowBackground: appSettitngs.themeColor.stringValue.rgbArea.background
@@ -275,13 +275,14 @@ struct EditFavoriteColorScreen: View {
                         .scaledToFill()
                         .ignoresSafeArea()
                 )
-                if let type = isShowToastType {
-                    VStack {
-                        ToastView(toastType: type)
-                        Spacer()
-                    }
+            }
+        }
+        // スクロールの位置にかかわらず見えるよう、画面の上端に重ねる
+        .overlay(alignment: .top) {
+            if let type = isShowToastType {
+                ToastView(toastType: type)
                     .padding()
-                }
+                    .allowsHitTesting(false)
             }
         }
         .background(

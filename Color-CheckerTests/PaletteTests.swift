@@ -5,7 +5,9 @@ import XCTest
 @MainActor
 final class PaletteTests: XCTestCase {
     /// テスト用の2色
-    private let colors = [RGBValue(red: 10, green: 20, blue: 30), RGBValue(red: 255, green: 0, blue: 0)]
+    private var colors: [RGBValue] {
+        [RGBValue(red: 10, green: 20, blue: 30), RGBValue(red: 255, green: 0, blue: 0)]
+    }
 
     /// 追加したパレットが新しい順に並び、色の順番も残ることを確認する
     func testAddsPalettesInNewestOrder() throws {
